@@ -4,7 +4,8 @@ const itemSchema = new mongoose.Schema({
   content: {
     type: String,
     required: true,
-    minlength: 3
+    minlength: 3,
+    maxlength: 500
   },
   checked: Boolean,
   list: {
