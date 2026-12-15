@@ -5,6 +5,12 @@ import SearchFilter from './components/SearchFilter'
 import itemService from './services/items'
 import './App.css'
 
+const LISTS = [
+  { key: 'shopping', title: 'Shopping List' },
+  { key: 'home-needs', title: 'Home Needs' },
+  { key: 'mercato', title: 'Mercato' },
+]
+
 
 
 function App() {
@@ -76,6 +82,18 @@ function App() {
       });
   };
 
+  const moveItem = (item, list) => {
+    itemService
+      .update(item.id, { ...item, list })
+      .then(() => {
+        setItems(items.filter(i => i.id !== item.id))
+      })
+      .catch(error => {
+        setErrorMessage(`Failed to move '${item.content}'`)
+        setTimeout(() => setErrorMessage(null), 5000)
+      })
+  }
+
   const deleteItem = (id) => {
     itemService
       .remove(id)
@@ -105,7 +123,8 @@ function App() {
     setIsTitleFading(true)
     const fadeDurationMs = 200
     setTimeout(() => {
-      setCurrentList(currentList === 'shopping' ? 'home-needs' : 'shopping')
+      const idx = LISTS.findIndex(l => l.key === currentList)
+      setCurrentList(LISTS[(idx + 1) % LISTS.length].key)
       setTimeout(() => {
         setIsTitleFading(false)
       }, 50)
@@ -113,7 +132,7 @@ function App() {
   }
 
   const getListTitle = () => {
-    return currentList === 'shopping' ? 'Shopping List' : 'Home Needs'
+    return LISTS.find(l => l.key === currentList).title
   }
 
   const itemsToShow = items
@@ -149,6 +168,8 @@ function App() {
           toggleChecked={() => toggleChecked(item.id)}
           onUpdate={updateItem}
           onDelete={deleteItem}
+          onMove={moveItem}
+          moveTargets={LISTS.filter(l => l.key !== currentList)}
         />
           )}
         </ul>

@@ -10,7 +10,7 @@ const itemSchema = new mongoose.Schema({
   list: {
     type: String,
     default: 'shopping',
-    enum: ['shopping', 'home-needs']
+    enum: ['shopping', 'home-needs', 'mercato']
   }
 })
 

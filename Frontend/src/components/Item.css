@@ -81,3 +81,27 @@ span {
     text-decoration: line-through;
     color: #888;
   }
+
+.edit-wrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+.move-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85em;
+  }
+
+.move-label {
+    color: #a7a7a7;
+  }
+
+.move-button {
+    padding: 0.3em 0.8em;
+    font-size: 0.9em;
+  }

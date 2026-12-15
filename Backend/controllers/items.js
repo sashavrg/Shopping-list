@@ -63,8 +63,11 @@ itemsRouter.put('/:id', (request, response, next) => {
     content: body.content,
     checked: body.checked
   }
+  if (body.list) {
+    item.list = body.list
+  }
 
-  Item.findByIdAndUpdate(request.params.id, item, { new: true })
+  Item.findByIdAndUpdate(request.params.id, item, { new: true, runValidators: true })
     .then(updateItem => {
       if (updateItem) {
         response.json(updateItem)

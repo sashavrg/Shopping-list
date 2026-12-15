@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import './Item.css'
 
-const Item = ({ item, toggleChecked, onUpdate, onDelete }) => {
+const Item = ({ item, toggleChecked, onUpdate, onDelete, onMove, moveTargets = [] }) => {
   const [isEditing, setIsEditing] = useState(false)
   const [editedContent, setEditedContent] = useState(item.content)
 
@@ -32,15 +32,37 @@ const Item = ({ item, toggleChecked, onUpdate, onDelete }) => {
       />
       
       {isEditing ? (
-        <input
-          type="text"
-          className="edit-input"
-          value={editedContent}
-          onChange={(e) => setEditedContent(e.target.value)}
-          onBlur={handleBlur}
-          onKeyDown={handleKeyDown}
-          autoFocus
-        />
+        <div className="edit-wrapper">
+          <input
+            type="text"
+            className="edit-input"
+            value={editedContent}
+            onChange={(e) => setEditedContent(e.target.value)}
+            onBlur={handleBlur}
+            onKeyDown={handleKeyDown}
+            autoFocus
+          />
+          {moveTargets.length > 0 && (
+            <div className="move-row">
+              <span className="move-label">move to</span>
+              {moveTargets.map(l => (
+                <button
+                  key={l.key}
+                  type="button"
+                  className="move-button"
+                  // keep focus on the input so blur doesn't close edit mode first
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setIsEditing(false)
+                    onMove(item, l.key)
+                  }}
+                >
+                  {l.title}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
         <span 
           className={`item-text ${item.checked ? 'checked' : ''}`}
