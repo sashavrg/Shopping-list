@@ -5,6 +5,7 @@ const config = require('./utils/config')
 const logger = require('./utils/logger')
 const itemsRouter = require('./controllers/items')
 const middleware = require('./utils/middleware')
+const events = require('./utils/events')
 
 const app = express()
 
@@ -21,6 +22,8 @@ mongoose
 
   app.use(cors())
   app.use(express.static('dist'))
+  // registered before requestLogger so the long-lived stream isn't logged as a request
+  app.get('/api/events', events.subscribe)
   app.use(express.json())
   app.use(middleware.requestLogger)
 

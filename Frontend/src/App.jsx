@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import Item from './components/Item'
 import Notification from './components/Notification'
 import SearchFilter from './components/SearchFilter'
@@ -13,6 +13,12 @@ const LISTS = [
 
 
 
+const byContent = (a, b) => a.content.localeCompare(b.content)
+
+// insert or replace an item, keeping the list sorted
+const upsert = (items, item) =>
+  [...items.filter(i => i.id !== item.id), item].sort(byContent)
+
 function App() {
   const [items, setItems] = useState([])
   const [newItem, setNewItem] = useState('')
@@ -21,35 +27,76 @@ function App() {
   const [errorMessage, setErrorMessage] = useState(null)
   const [currentList, setCurrentList] = useState('shopping')
   const [isTitleFading, setIsTitleFading] = useState(false)
+  const currentListRef = useRef(currentList)
 
+  const showError = (message) => {
+    setErrorMessage(message)
+    setTimeout(() => setErrorMessage(null), 5000)
+  }
+
+  const loadList = useCallback((list) => {
+    itemService
+      .getAll(list)
+      .then(fetched => {
+        // ignore a slow response for a list we've already switched away from
+        if (currentListRef.current === list) {
+          setItems(fetched.sort(byContent))
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
-    itemService
-    .getAll(currentList)
-    .then(initialItems => {
-      setItems(initialItems.sort((a, b) => a.content.localeCompare(b.content)))
-    })
-  }, [currentList])
+    currentListRef.current = currentList
+    loadList(currentList)
+  }, [currentList, loadList])
 
-  
+  // live updates from the server; one stream covers every list
+  useEffect(() => {
+    const source = new EventSource('/api/events')
+
+    // fires on first connect and on every reconnect: resync anything missed
+    source.onopen = () => loadList(currentListRef.current)
+
+    source.addEventListener('created', e => {
+      const item = JSON.parse(e.data)
+      if (item.list === currentListRef.current) {
+        setItems(prev => upsert(prev, item))
+      }
+    })
+    source.addEventListener('updated', e => {
+      const item = JSON.parse(e.data)
+      setItems(prev => item.list === currentListRef.current
+        ? upsert(prev, item)
+        : prev.filter(i => i.id !== item.id))
+    })
+    source.addEventListener('deleted', e => {
+      const { id } = JSON.parse(e.data)
+      setItems(prev => prev.filter(i => i.id !== id))
+    })
+
+    // phones suspend background tabs; resync when the app comes back
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        loadList(currentListRef.current)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      source.close()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [loadList])
+
   const toggleChecked = id => {
     const item = items.find(n => n.id === id)
     const changedItem = { ...item, checked: !item.checked }
 
     itemService
-    .update(id, changedItem)
-    .then(returnedItem => {
-      setItems(items.map(item => item.id === id ? returnedItem : item)
-        .sort((a, b) => a.content.localeCompare(b.content)))
-    })
-    .catch(error => {
-      setErrorMessage(
-        `Item '${item.content}' was already removed from the server`
-      )
-      setTimeout(() => {
-        setErrorMessage(null)
-      }, 5000)
-    })
+      .update(id, changedItem)
+      .then(returnedItem => setItems(prev => upsert(prev, returnedItem)))
+      .catch(() => showError(`Item '${item.content}' was already removed from the server`))
   }
 
   const addItem = (event) => {
@@ -61,49 +108,33 @@ function App() {
     }
 
     itemService
-    .create(itemObject, currentList)
-    .then(returnedItem => {
-      setItems([...items, returnedItem].sort((a, b) => a.content.localeCompare(b.content)))
-      setNewItem('')
-    })
+      .create(itemObject, currentList)
+      .then(returnedItem => {
+        setItems(prev => upsert(prev, returnedItem))
+        setNewItem('')
+      })
+      .catch(() => showError(`Failed to add '${newItem}'`))
   }
 
   const updateItem = (updatedItem) => {
     itemService
       .update(updatedItem.id, updatedItem)
-      .then(returnedItem => {
-        setItems(items.map(item => 
-          item.id === returnedItem.id ? returnedItem : item
-        ).sort((a, b) => a.content.localeCompare(b.content)))
-      })
-      .catch(error => {
-        setErrorMessage(`Failed to update '${updatedItem.content}'`)
-        setTimeout(() => setErrorMessage(null), 5000)
-      });
-  };
+      .then(returnedItem => setItems(prev => upsert(prev, returnedItem)))
+      .catch(() => showError(`Failed to update '${updatedItem.content}'`))
+  }
 
   const moveItem = (item, list) => {
     itemService
       .update(item.id, { ...item, list })
-      .then(() => {
-        setItems(items.filter(i => i.id !== item.id))
-      })
-      .catch(error => {
-        setErrorMessage(`Failed to move '${item.content}'`)
-        setTimeout(() => setErrorMessage(null), 5000)
-      })
+      .then(() => setItems(prev => prev.filter(i => i.id !== item.id)))
+      .catch(() => showError(`Failed to move '${item.content}'`))
   }
 
   const deleteItem = (id) => {
     itemService
       .remove(id)
-      .then(() => {
-        setItems(items.filter(item => item.id !== id))
-      })
-      .catch(error => {
-        setErrorMessage(`Failed to delete item`)
-        setTimeout(() => setErrorMessage(null), 5000)
-      })
+      .then(() => setItems(prev => prev.filter(item => item.id !== id)))
+      .catch(() => showError('Failed to delete item'))
   }
 
   const handleItemChange = event => {

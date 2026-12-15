@@ -1,6 +1,7 @@
 const itemsRouter = require('express').Router()
 const Item = require('../models/item')
 const logger = require('../utils/logger')
+const events = require('../utils/events')
 
 //GET
 itemsRouter.get('/:id', (request, response, next) => {
@@ -42,6 +43,7 @@ itemsRouter.post('/', (request, response, next) => {
 
   item.save()
     .then(savedItem => {
+      events.broadcast('created', savedItem.toJSON())
       response.json(savedItem)
     })
     .catch(error => next(error))
@@ -51,6 +53,7 @@ itemsRouter.post('/', (request, response, next) => {
 itemsRouter.delete('/:id', (request, response, next) => {
   Item.findByIdAndDelete(request.params.id)
     .then(() => {
+      events.broadcast('deleted', { id: request.params.id })
       response.status(204).end()
     })
     .catch (error => next(error))
@@ -70,6 +73,7 @@ itemsRouter.put('/:id', (request, response, next) => {
   Item.findByIdAndUpdate(request.params.id, item, { new: true, runValidators: true })
     .then(updateItem => {
       if (updateItem) {
+        events.broadcast('updated', updateItem.toJSON())
         response.json(updateItem)
       } else {
         response.status(404).end()
